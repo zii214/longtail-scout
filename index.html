@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LongTail Scout — Solana Long-Tail Token Explorer</title>
+<meta name="description" content="Explore Solana's long tail: live CoinGecko market data for Solana-ecosystem tokens beyond the top 10, plus on-chain mint risk checks read straight from Solana RPC.">
+<style>
+  :root{--bg:#0b0e17;--card:#131827;--card2:#0f1422;--line:#232b42;--txt:#e8ecf6;--mut:#93a0bd;--acc:#9945ff;--acc2:#14f195;--red:#ff5c7a;--grn:#14f195}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+  a{color:var(--acc2);text-decoration:none}
+  header{padding:28px 20px 10px;max-width:1100px;margin:0 auto}
+  .logo{font-size:30px;font-weight:800;letter-spacing:-.5px}
+  .logo span{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{color:var(--mut);max-width:720px;margin-top:6px}
+  .wrap{max-width:1100px;margin:0 auto;padding:16px 20px 40px}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+  input[type=text]{flex:1;min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px 14px;font-size:15px}
+  button{background:linear-gradient(90deg,var(--acc),#7b3fe4);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer;font-size:14px}
+  button.ghost{background:var(--card);border:1px solid var(--line);color:var(--txt)}
+  button:disabled{opacity:.5;cursor:wait}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+  .card h2{font-size:19px;margin-bottom:4px}
+  .sub{color:var(--mut);font-size:13px;margin-bottom:12px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  tr.row{cursor:pointer} tr.row:hover{background:var(--card2)}
+  .tok{display:flex;align-items:center;gap:9px}
+  .tok img{width:22px;height:22px;border-radius:50%}
+  .up{color:var(--grn)} .dn{color:var(--red)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line);color:var(--mut)}
+  .ok{color:var(--grn)} .warn{color:#ffb454}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+  .stat{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .stat .k{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  .stat .v{font-size:16px;font-weight:700;margin-top:3px;word-break:break-all}
+  .trend{display:flex;gap:8px;flex-wrap:wrap}
+  .trend button{background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:99px;padding:7px 13px;font-weight:500}
+  .err{background:#2a1220;border:1px solid #5c2338;color:#ffb3c2;border-radius:10px;padding:12px 14px;font-size:14px}
+  .attr{color:var(--mut);font-size:12px;margin-top:10px}
+  footer{max-width:1100px;margin:0 auto;padding:0 20px 34px;color:var(--mut);font-size:13px}
+  .scroll{overflow-x:auto}
+  @media(max-width:640px){.logo{font-size:24px} th,td{padding:7px 5px;font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">LongTail <span>Scout</span></div>
+  <p class="tag">The interesting part of Solana is not the top 10 — it is the hundreds of tokens below it. LongTail Scout ranks the Solana ecosystem's long tail with live market data, then reads each token's mint directly on-chain so you can see supply and authority risk before you trust a chart. Data by CoinGecko API.</p>
+  <div class="bar">
+    <button id="walletBtn" class="ghost">Connect Solana wallet (optional)</button>
+    <span id="walletAddr" class="pill" style="display:none"></span>
+    <span class="pill" id="updated">Not loaded yet</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <h2>Solana Long-Tail Board</h2>
+    <p class="sub">Solana-ecosystem tokens ranked #11 and below by market cap — the long tail. Click any token for its on-chain mint check. Source: CoinGecko API <span style="white-space:nowrap">/coins/markets</span>.</p>
+    <div class="bar">
+      <button id="refreshBtn">Refresh board</button>
+      <span class="sub" style="margin:0">Prices in USD. Sparkline: last 7 days.</span>
+    </div>
+    <div id="boardMsg"></div>
+    <div class="scroll"><table id="board" style="display:none">
+      <thead><tr><th>#</th><th>Token</th><th>Price</th><th>24h %</th><th>7d %</th><th>Market cap</th><th>24h volume</th><th>Last 7 days</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="attr">Market data by CoinGecko API — https://www.coingecko.com/en/api</p>
+  </div>
+
+  <div class="card">
+    <h2>Trending now</h2>
+    <p class="sub">Most-searched coins on CoinGecko in the last 24 hours. Click one to inspect it. Source: CoinGecko API /search/trending.</p>
+    <div id="trendMsg"></div>
+    <div class="trend" id="trend"></div>
+    <p class="attr">Trending data by CoinGecko API.</p>
+  </div>
+
+  <div class="card">
+    <h2>Inspect a token</h2>
+    <p class="sub">Search any coin by name, then read its market data (CoinGecko API) and its Solana mint account (Solana RPC, live on-chain).</p>
+    <div class="bar">
+      <input type="text" id="q" placeholder="Search a token — try: bonk, jupiter, orca, raydium, drift…">
+      <button id="searchBtn">Search</button>
+    </div>
+    <div id="searchMsg"></div>
+    <div class="trend" id="results"></div>
+    <div id="detail"></div>
+  </div>
+</div>
+
+<footer>
+  LongTail Scout — built for the Long Tail: CoinGecko API × Superteam Solana Hackathon (1–15 Dec 2026) by Ziman (@zii214).<br>
+  Market, trending and coin data by <b>CoinGecko API</b>. On-chain mint data is read live from Solana public RPC. This tool is information only, not financial advice. Token prices and on-chain state change constantly — verify before acting.
+</footer>
+
+<script>
+// Optional: paste a CoinGecko Demo/Analyst API key here for higher rate limits.
+// The app works without a key on the public API. NEVER commit a real key to a public repo.
+const CG_API_KEY = "";
+const CG = "https://api.coingecko.com/api/v3";
+const RPCS = ["https://api.mainnet-beta.solana.com", "https://solana-rpc.publicnode.com"];
+const $ = s => document.querySelector(s);
+
+function fmtUSD(n, d=2){
+  if(n === null || n === undefined || isNaN(n)) return "—";
+  if(n >= 1e9) return "$" + (n/1e9).toFixed(2) + "B";
+  if(n >= 1e6) return "$" + (n/1e6).toFixed(2) + "M";
+  if(n >= 1e3) return "$" + (n/1e3).toFixed(2) + "K";
+  return "$" + Number(n).toFixed(d);
+}
+function fmtPrice(n){
+  if(n === null || n === undefined || isNaN(n)) return "—";
+  if(n >= 1) return "$" + n.toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2});
+  if(n >= 0.01) return "$" + n.toFixed(4);
+  return "$" + n.toFixed(8);
+}
+function pct(v){ if(v===null||v===undefined||isNaN(v)) return "—"; const c = v>=0?"up":"dn"; return `<span class="${c}">${v>=0?"+":""}${v.toFixed(2)}%</span>`; }
+function sparkline(points){
+  if(!points || points.length < 2) return "—";
+  const w=110,h=30,min=Math.min(...points),max=Math.max(...points),rg=(max-min)||1;
+  const pts = points.map((p,i)=>`${(i/(points.length-1)*w).toFixed(1)},${(h-3-((p-min)/rg)*(h-6)).toFixed(1)}`).join(" ");
+  const col = points[points.length-1] >= points[0] ? "#14f195" : "#ff5c7a";
+  return `<svg width="${w}" height="${h}"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6"/></svg>`;
+}
+async function cg(path){
+  const sep = path.includes("?") ? "&" : "?";
+  const url = CG + path + (CG_API_KEY ? `${sep}x_cg_demo_api_key=${CG_API_KEY}` : "");
+  const r = await fetch(url);
+  if(r.status === 429) throw new Error("CoinGecko rate limit hit — wait a few seconds and try again.");
+  if(!r.ok) throw new Error("CoinGecko API error " + r.status);
+  return r.json();
+}
+async function rpc(method, params){
+  let lastErr;
+  for(const url of RPCS){
+    try{
+      const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({jsonrpc:"2.0", id:1, method, params})});
+      const j = await r.json();
+      if(j.error) { lastErr = new Error(j.error.message || "RPC error"); continue; }
+      return j.result;
+    }catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error("Solana RPC unreachable");
+}
+
+// ---------- Board ----------
+async function loadBoard(){
+  const btn = $("#refreshBtn"); btn.disabled = true;
+  $("#boardMsg").innerHTML = "";
+  try{
+    const data = await cg("/coins/markets?vs_currency=usd&category=solana-ecosystem&order=market_cap_desc&per_page=100&page=1&sparkline=true&price_change_percentage=24h,7d");
+    // The list is ordered by market cap within the Solana ecosystem: skip its top 10 — the rest is the long tail.
+    const tail = data.slice(10, 50);
+    const tb = $("#board tbody"); tb.innerHTML = "";
+    tail.forEach((c, i) => {
+      const tr = document.createElement("tr"); tr.className = "row"; tr.title = "Click to inspect " + c.name;
+      tr.innerHTML = `<td>${i+11}</td>
+        <td><div class="tok"><img src="${c.image}" alt=""><span><b>${c.name}</b> <span style="color:var(--mut)">${c.symbol.toUpperCase()}</span></span></div></td>
+        <td>${fmtPrice(c.current_price)}</td><td>${pct(c.price_change_percentage_24h)}</td><td>${pct(c.price_change_percentage_7d_in_currency)}</td>
+        <td>${fmtUSD(c.market_cap)}</td><td>${fmtUSD(c.total_volume)}</td><td>${sparkline(c.sparkline_in_7d && c.sparkline_in_7d.price)}</td>`;
+      tr.onclick = () => inspect(c.id);
+      tb.appendChild(tr);
+    });
+    $("#board").style.display = "";
+    $("#updated").textContent = "Updated " + new Date().toLocaleTimeString();
+  }catch(e){
+    $("#boardMsg").innerHTML = `<div class="err">${e.message}</div>`;
+  }
+  btn.disabled = false;
+}
+
+// ---------- Trending ----------
+async function loadTrending(){
+  try{
+    const data = await cg("/search/trending");
+    const box = $("#trend"); box.innerHTML = "";
+    data.coins.slice(0, 10).forEach(({item}) => {
+      const b = document.createElement("button");
+      b.textContent = `${item.name} (${item.symbol})`;
+      b.onclick = () => inspect(item.id);
+      box.appendChild(b);
+    });
+  }catch(e){ $("#trendMsg").innerHTML = `<div class="err">${e.message}</div>`; }
+}
+
+// ---------- Search + inspect ----------
+async function doSearch(){
+  const q = $("#q").value.trim();
+  if(!q) return;
+  $("#searchMsg").innerHTML = ""; $("#results").innerHTML = "";
+  try{
+    const data = await cg("/search?query=" + encodeURIComponent(q));
+    const box = $("#results");
+    if(!data.coins.length){ $("#searchMsg").innerHTML = `<div class="err">No coins matched “${q}”.</div>`; return; }
+    data.coins.slice(0, 8).forEach(c => {
+      const b = document.createElement("button");
+      b.textContent = `${c.name} (${c.symbol})`;
+      b.onclick = () => inspect(c.id);
+      box.appendChild(b);
+    });
+  }catch(e){ $("#searchMsg").innerHTML = `<div class="err">${e.message}</div>`; }
+}
+
+async function inspect(id){
+  const box = $("#detail");
+  box.innerHTML = `<div class="card" style="margin-top:14px"><p class="sub" style="margin:0">Loading ${id}…</p></div>`;
+  try{
+    const c = await cg(`/coins/${id}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false`);
+    const md = c.market_data || {};
+    const mint = c.platforms && c.platforms.solana ? c.platforms.solana : "";
+    let onchain = `<p class="sub">No Solana mint address listed for this coin on CoinGecko, so there is no mint account to read on-chain.</p>`;
+    if(mint){
+      try{
+        const info = await rpc("getAccountInfo", [mint, {encoding:"jsonParsed"}]);
+        const supply = await rpc("getTokenSupply", [mint]);
+        const parsed = info && info.value && info.value.data && info.value.data.parsed ? info.value.data.parsed.info : null;
+        if(parsed){
+          const mintAuth = parsed.mintAuthority, frzAuth = parsed.freezeAuthority;
+          onchain = `<div class="grid">
+            <div class="stat"><div class="k">Solana mint</div><div class="v" style="font-size:12px">${mint}</div></div>
+            <div class="stat"><div class="k">On-chain supply</div><div class="v">${supply && supply.value ? Number(supply.value.uiAmount).toLocaleString(undefined,{maximumFractionDigits:2}) : "—"}</div></div>
+            <div class="stat"><div class="k">Decimals</div><div class="v">${parsed.decimals}</div></div>
+            <div class="stat"><div class="k">Mint authority</div><div class="v ${mintAuth ? "warn" : "ok"}">${mintAuth ? "ACTIVE — new tokens can be minted" : "None — supply is fixed"}</div></div>
+            <div class="stat"><div class="k">Freeze authority</div><div class="v ${frzAuth ? "warn" : "ok"}">${frzAuth ? "ACTIVE — accounts can be frozen" : "None — accounts cannot be frozen"}</div></div>
+            <div class="stat"><div class="k">Explorer</div><div class="v" style="font-size:13px"><a href="https://explorer.solana.com/address/${mint}" target="_blank" rel="noopener">View mint on Solana Explorer ↗</a></div></div>
+          </div>
+          <p class="attr">On-chain mint data read live from Solana RPC (getAccountInfo + getTokenSupply) at ${new Date().toLocaleTimeString()}.</p>`;
+        }
+      }catch(e){
+        onchain = `<div class="err">Solana RPC read failed for mint ${mint}: ${e.message}. Market data above is unaffected.</div>`;
+      }
+    }
+    box.innerHTML = `<div class="card" style="margin-top:14px">
+      <h2>${c.name} <span style="color:var(--mut)">${(c.symbol||"").toUpperCase()}</span></h2>
+      <p class="sub">CoinGecko rank #${c.market_cap_rank ?? "—"} · Data by CoinGecko API</p>
+      <div class="grid">
+        <div class="stat"><div class="k">Price (USD)</div><div class="v">${fmtPrice(md.current_price && md.current_price.usd)}</div></div>
+        <div class="stat"><div class="k">24h change</div><div class="v">${pct(md.price_change_percentage_24h)}</div></div>
+        <div class="stat"><div class="k">Market cap</div><div class="v">${fmtUSD(md.market_cap && md.market_cap.usd)}</div></div>
+        <div class="stat"><div class="k">24h volume</div><div class="v">${fmtUSD(md.total_volume && md.total_volume.usd)}</div></div>
+        <div class="stat"><div class="k">Circulating supply</div><div class="v">${md.circulating_supply ? md.circulating_supply.toLocaleString(undefined,{maximumFractionDigits:0}) : "—"}</div></div>
+        <div class="stat"><div class="k">All-time high</div><div class="v">${fmtPrice(md.ath && md.ath.usd)}</div></div>
+      </div>
+      <h2 style="margin-top:18px;font-size:16px">On-chain mint check (Solana)</h2>
+      <p class="sub">Read directly from the token's mint account — this is the part a price chart cannot tell you.</p>
+      ${onchain}
+      <p class="attr">Market data by CoinGecko API · On-chain data by Solana RPC · Not financial advice.</p>
+    </div>`;
+    box.scrollIntoView({behavior:"smooth", block:"start"});
+  }catch(e){
+    box.innerHTML = `<div class="err" style="margin-top:14px">${e.message}</div>`;
+  }
+}
+
+// ---------- Optional wallet connect ----------
+$("#walletBtn").onclick = async () => {
+  const p = window.solana;
+  if(!p || !p.isPhantom){ alert("No Solana wallet found in this browser. Install Phantom or Solflare to connect — the explorer works fully without one."); return; }
+  try{
+    const res = await p.connect();
+    const addr = res.publicKey.toString();
+    const el = $("#walletAddr"); el.style.display = ""; el.textContent = "Wallet: " + addr.slice(0,4) + "…" + addr.slice(-4);
+  }catch(e){ alert("Wallet connection was rejected."); }
+};
+
+$("#refreshBtn").onclick = loadBoard;
+$("#searchBtn").onclick = doSearch;
+$("#q").addEventListener("keydown", e => { if(e.key === "Enter") doSearch(); });
+loadBoard(); loadTrending();
+</script>
+</body>
+</html>
